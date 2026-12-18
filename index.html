@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Everywhere I've been</title>
+<meta name="claude:search" content="A personal travel map with a pin for every place visited and the trips coming next. Tap a pin to see when and why, press play to replay the year as a flight path, and see a countdown to upcoming trips. Bold blue sea, sandy land and pink and yellow pins, like a travel poster or a scratch-off map.">
+<meta name="description" content="A pin for every place I've been, and the trips coming next.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0a1430);--ink:light-dark(#13203f,#eef2fb);--muted:light-dark(#4d5a78,#a9b5d3);
+  --sea:light-dark(#1f5fd1,#0d2f78);--sea-ink:#ffffff;--land:light-dark(#f4e8d0,#26406f);--edge:light-dark(#d9c7a3,#36558c);
+  --been:#ff4f79;--been-land:light-dark(#ffc2d1,#8b3156);--next:#ffc93c;--next-land:light-dark(#ffe6a1,#7a6320);
+  --card:light-dark(#ffffff,#13224a);--line:light-dark(#e6e9f2,#253765);--soft:light-dark(#f3f6fd,#101d42)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Unbounded,Figtree,system-ui,sans-serif;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--next);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+
+/* hero + map share one sea-blue band */
+.hero{background:var(--sea);color:var(--sea-ink);padding:28px 0 0}
+.top{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,6vw,52px);font-weight:800;max-width:14ch}
+.intro{margin:10px 0 0;max-width:46ch;opacity:.9}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:rgba(255,255,255,.12);border-radius:16px;padding:10px 16px;min-width:96px}
+.stat b{display:block;font:800 30px/1 Unbounded,sans-serif}
+.stat span{font-size:14px;opacity:.85}
+.stat.next b{color:var(--next)}
+
+.mapbox{position:relative;margin-top:22px}
+#map{display:block;width:100%;height:min(68vh,640px);min-height:380px;touch-action:none;cursor:grab}
+#map:active{cursor:grabbing}
+.country{fill:var(--land);stroke:var(--edge);stroke-width:.6;vector-effect:non-scaling-stroke}
+.country.been{fill:var(--been-land)}
+.country.next{fill:var(--next-land)}
+.pin{cursor:pointer}
+.pin circle.dot{stroke:#fff;stroke-width:2}
+.pin.been circle.dot{fill:var(--been)}
+.pin.next circle.dot{fill:var(--next);stroke:#13203f}
+.pin.home circle.dot{fill:#fff;stroke:var(--been);stroke-width:3}
+.pin circle.halo{fill:none;stroke:var(--next);stroke-width:2;opacity:0}
+.pin.active circle.halo{opacity:1}
+.pin text{font:700 12px Figtree,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--land);stroke-width:3px;pointer-events:none}
+.route{fill:none;stroke:#fff;opacity:.95}
+.plane{fill:var(--next);stroke:#13203f}
+
+.tools{position:absolute;left:16px;bottom:16px;display:flex;gap:8px;flex-wrap:wrap}
+.tools button,.chip{border:0;border-radius:999px;min-height:44px;padding:0 16px;background:#fff;color:#13203f;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.tools button.play{background:var(--next)}
+.tools .round{width:44px;padding:0;font-size:20px}
+.legend{position:absolute;right:16px;bottom:16px;background:rgba(255,255,255,.92);color:#13203f;border-radius:14px;padding:8px 12px;font-size:14px;display:flex;gap:12px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+
+/* card */
+.card{position:absolute;top:16px;right:16px;width:min(320px,calc(100% - 32px));background:var(--card);color:var(--ink);border-radius:20px;padding:18px 20px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.card[hidden]{display:none}
+.card .tag{display:inline-block;font-size:13px;font-weight:700;border-radius:999px;padding:2px 10px;background:var(--been);color:#fff}
+.card .tag.next{background:var(--next);color:#13203f}
+.card h3{font-size:24px;margin:10px 0 2px}
+.card .where{color:var(--muted);font-weight:600}
+.card .when{margin:10px 0 0;font-weight:700}
+.card .note{margin:4px 0 0}
+.card .x{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;background:none;color:var(--muted);font-size:24px}
+.card .nav{display:flex;gap:8px;margin-top:14px}
+.card .nav button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font-weight:700}
+
+/* sections */
+section{padding:48px 0}
+h2{font-size:clamp(26px,4vw,36px);margin-bottom:6px}
+.sub{color:var(--muted);margin:0 0 22px}
+.nextup{background:var(--next);color:#13203f}
+.nextup .sub{color:#4a3d10}
+.trips{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.trip{background:#fff;border-radius:20px;padding:18px;border:0;text-align:left;color:#13203f;display:flex;flex-direction:column;gap:6px;min-height:170px}
+.trip .count{font:800 34px/1 Unbounded,sans-serif}
+.trip .count small{font:700 14px Figtree,sans-serif;margin-left:4px}
+.trip h3{font-size:18px}
+.trip p{margin:0;font-size:15px}
+.trip .stops{color:#4d5a78;font-size:14px;margin-top:auto}
+
+.countries{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.ctry{background:var(--soft);border-radius:18px;padding:16px 18px}
+.ctry h3{font-size:17px;display:flex;justify-content:space-between;gap:10px}
+.ctry h3 span{font:700 14px Figtree,sans-serif;color:var(--been)}
+.ctry ul{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.ctry li button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;min-height:36px;padding:0 12px;font-size:14px;font-weight:600}
+.months{display:flex;flex-direction:column;gap:6px}
+.mrow{display:grid;grid-template-columns:5.5em minmax(0,1fr);align-items:center;gap:10px;font-size:14px}
+.mrow .bar{height:26px;border-radius:8px;background:var(--been);color:#fff;font-weight:700;padding:0 10px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+footer{border-top:1px solid var(--line);padding:24px 0 40px;color:var(--muted);font-size:14px}
+footer a{color:inherit}
+@media(max-width:700px){
+  .card{position:static;width:auto;margin:12px 16px 0;box-shadow:none}
+  .legend{display:none}
+  .tools{position:static;padding:12px 16px 0}
+  #map{height:56vh;min-height:320px}
+  .hero{padding-bottom:16px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap top">
+    <div>
+      <h1 id="title">Everywhere I've been</h1>
+      <p class="intro" id="intro">A pin for every place I've landed, and the trips that are coming next. Tap any pin.</p>
+    </div>
+    <div class="stats" id="stats" aria-live="polite"></div>
+  </div>
+  <div class="mapbox">
+    <svg id="map" role="img" aria-label="World map with a pin for each place"></svg>
+    <div class="tools">
+      <button class="play" id="play" type="button">Replay my 2026</button>
+      <button class="round" id="zin" type="button" aria-label="Zoom in">+</button>
+      <button class="round" id="zout" type="button" aria-label="Zoom out">−</button>
+      <button id="reset" type="button">Whole world</button>
+    </div>
+    <div class="legend" aria-hidden="true"><span><i style="background:var(--been)"></i>Been</span><span><i style="background:var(--next)"></i>Coming up</span></div>
+    <article class="card" id="card" hidden aria-live="polite"></article>
+  </div>
+</header>
+
+<section class="nextup">
+  <div class="wrap">
+    <h2>Next up</h2>
+    <p class="sub">Where I'm headed in 2027.</p>
+    <div class="trips" id="trips"></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Country by country</h2>
+    <p class="sub">Tap a place to find it on the map.</p>
+    <div class="countries" id="countries"></div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="wrap">
+    <h2>The year in places</h2>
+    <p class="sub">New pins each month of 2026.</p>
+    <div class="months" id="months"></div>
+  </div>
+</section>
+
+<footer><div class="wrap">Map data from Natural Earth through world-atlas. Built with D3. Pins live in <code>places.js</code>.</div></footer>
+
+<script src="vendor/d3.min.js"></script>
+<script src="vendor/topojson-client.min.js"></script>
+<script src="places.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
